@@ -1,0 +1,482 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (request.auth.token.email == 'roman.oo070713@gmail.com' && request.auth.token.email_verified == true);
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHandle(h) {
+      return h is string && h.size() >= 3 && h.size() <= 24 && h.matches('^[a-z0-9_]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function hasChatSubscription(uid) {
+      return isAdmin();
+    }
+
+    function isValidFolder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 12 &&
+             data.iconName is string && data.iconName.size() >= 1 && data.iconName.size() <= 40 &&
+             data.defaultFolder is bool;
+    }
+
+    function isValidRecipeUserState(data, userId, recipeId) {
+      return data.userId is string && data.userId == userId &&
+             data.recipeId is string && data.recipeId == recipeId &&
+             data.favorite is bool &&
+             data.folderIds is list && data.folderIds.size() <= 20 &&
+             (data.folderIds.size() == 0 || data.folderIds[0] is string) &&
+             data.personalNote is string && data.personalNote.size() <= 2000;
+    }
+
+    function isValidCustomRecipe(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.description is string && data.description.size() <= 600 &&
+             data.cookMinutes is int && data.cookMinutes >= 1 && data.cookMinutes <= 600 &&
+             data.servings is int && data.servings >= 1 && data.servings <= 50 &&
+             data.ingredients is list && data.ingredients.size() >= 1 && data.ingredients.size() <= 40 &&
+             data.ingredients[0] is string &&
+             data.steps is list && data.steps.size() >= 1 && data.steps.size() <= 30 &&
+             data.steps[0] is string;
+    }
+
+    function isValidTagClaim(data, handle) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.handle is string && data.handle == handle &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.avatarInitial is string && data.avatarInitial.size() >= 1 && data.avatarInitial.size() <= 4;
+    }
+
+    function isValidChatProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.avatarInitial is string && data.avatarInitial.size() >= 1 && data.avatarInitial.size() <= 4 &&
+             data.handle is string && (data.handle == '' || isValidHandle(data.handle)) &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 24 &&
+             data.inviteCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.subscribed is bool &&
+             data.nickColorHex is string && (data.nickColorHex == '' || (data.nickColorHex.size() >= 4 && data.nickColorHex.size() <= 12)) &&
+             data.badgeKey is string && data.badgeKey.size() <= 40;
+    }
+
+    function isValidChatDirectoryEntry(data, inviteCode) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.avatarInitial is string && data.avatarInitial.size() >= 1 && data.avatarInitial.size() <= 4 &&
+             data.inviteCode is string && data.inviteCode == inviteCode &&
+             data.handle is string && (data.handle == '' || isValidHandle(data.handle));
+    }
+
+    function isValidMemberList(members) {
+      return members is list && members.size() >= 1 && members.size() <= 50 && members[0] is string;
+    }
+
+    function isValidChatRoom(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.roomType is string && data.roomType in ['direct', 'group'] &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128 &&
+             data.joinCode is string && data.joinCode.size() >= 4 && data.joinCode.size() <= 24 &&
+             data.joinCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+             isValidMemberList(data.memberUids) &&
+             data.lastMessageText is string && data.lastMessageText.size() <= 200 &&
+             data.lastMessageType is string && data.lastMessageType in ['none', 'text', 'voice', 'video_circle', 'recipe'] &&
+             data.lastSenderName is string && data.lastSenderName.size() <= 60;
+    }
+
+    function isValidChatInvite(data) {
+      return data.chatId is string && isValidId(data.chatId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.creatorId is string && data.creatorId.size() >= 1 && data.creatorId.size() <= 128;
+    }
+
+    function isValidChatMessage(data, chatId) {
+      return data.chatId is string && data.chatId == chatId &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.senderHandle is string && data.senderHandle.size() <= 24 &&
+             data.senderInitial is string && data.senderInitial.size() >= 1 && data.senderInitial.size() <= 4 &&
+             data.senderColorHex is string && data.senderColorHex.size() <= 12 &&
+             data.senderBadgeKey is string && data.senderBadgeKey.size() <= 40 &&
+             isValidMemberList(data.memberUids) &&
+             data.type is string && data.type in ['text', 'voice', 'video_circle', 'recipe'] &&
+             data.text is string && data.text.size() <= 2000 &&
+             data.mediaMime is string && data.mediaMime.size() <= 40 &&
+             data.durationSec is int && data.durationSec >= 0 && data.durationSec <= 60 &&
+             data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 30 &&
+             data.inlineMediaBase64 is string && data.inlineMediaBase64.size() <= 460000 &&
+             data.waveform is list && data.waveform.size() <= 40 &&
+             (data.waveform.size() == 0 || data.waveform[0] is int) &&
+             data.recipeId is string && data.recipeId.size() <= 128 &&
+             data.recipeTitle is string && data.recipeTitle.size() <= 120;
+    }
+
+    function isValidMediaChunk(data, chatId, messageId) {
+      return data.chatId is string && data.chatId == chatId &&
+             data.messageId is string && data.messageId == messageId &&
+             data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+             isValidMemberList(data.memberUids) &&
+             data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex < 30 &&
+             data.totalChunks is int && data.totalChunks >= 1 && data.totalChunks <= 30 &&
+             data.data is string && data.data.size() >= 1 && data.data.size() <= 460000;
+    }
+
+    // Admin roles collection (read-only by owner or admin, writable with secret key or admin email)
+    match /admins/{adminUid} {
+      allow get: if isOwner(adminUid) || isAdmin();
+      allow create: if isOwner(adminUid) && (
+        incoming().secretKey == 'VKUSDOMA-ADMIN-SECRET-0707' ||
+        request.auth.token.email == 'roman.oo070713@gmail.com'
+      );
+      allow list, update, delete: if false;
+    }
+
+    // User Favorite Folders
+    match /users/{userId}/folders/{folderId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(folderId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(folderId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'colorHex', 'iconName', 'defaultFolder', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'colorHex', 'iconName', 'defaultFolder', 'createdAt', 'updatedAt']) &&
+                       isValidFolder(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(folderId) &&
+                       isValidFolder(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().defaultFolder == existing().defaultFolder &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorHex', 'iconName', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(folderId) && existing().defaultFolder == false;
+    }
+
+    // Per-Recipe Favorite, Folder Assignments & Personal Notes
+    match /users/{userId}/recipeNotes/{recipeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(recipeId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recipeId) &&
+                       incoming().keys().hasAll(['userId', 'recipeId', 'favorite', 'folderIds', 'personalNote', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'recipeId', 'favorite', 'folderIds', 'personalNote', 'createdAt', 'updatedAt']) &&
+                       isValidRecipeUserState(incoming(), userId, recipeId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recipeId) &&
+                       isValidRecipeUserState(incoming(), userId, recipeId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().recipeId == existing().recipeId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['favorite', 'folderIds', 'personalNote', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(recipeId);
+    }
+
+    // User Custom Recipes
+    match /users/{userId}/customRecipes/{recipeId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(recipeId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(recipeId) &&
+                       incoming().keys().hasAll(['userId', 'title', 'category', 'description', 'cookMinutes', 'servings', 'ingredients', 'steps', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'title', 'category', 'description', 'cookMinutes', 'servings', 'ingredients', 'steps', 'createdAt', 'updatedAt']) &&
+                       isValidCustomRecipe(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(recipeId) &&
+                       isValidCustomRecipe(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'cookMinutes', 'servings', 'ingredients', 'steps', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(recipeId);
+    }
+
+    // Unique @tag registry (exact lookup by handle only; no collection listing)
+    match /tagClaims/{handle} {
+      allow list: if false;
+      allow get: if isSignedIn() && isValidHandle(handle);
+
+      allow create: if isSignedIn() &&
+                       isValidHandle(handle) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'handle', 'displayName', 'avatarInitial', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'handle', 'displayName', 'avatarInitial', 'createdAt', 'updatedAt']) &&
+                       isValidTagClaim(incoming(), handle) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidHandle(handle) &&
+                       isValidTagClaim(incoming(), handle) &&
+                       incoming().userId == existing().userId &&
+                       incoming().handle == existing().handle &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (existing().userId == request.auth.uid || isAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarInitial', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Owner & Admin Chat Profile (stores subscription status, colored nick, and vector smiley badge)
+    match /chatProfiles/{userId} {
+      allow list: if isOwner(userId);
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'avatarInitial', 'handle', 'inviteCode', 'subscribed', 'nickColorHex', 'badgeKey', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'avatarInitial', 'handle', 'inviteCode', 'subscribed', 'nickColorHex', 'badgeKey', 'createdAt', 'updatedAt']) &&
+                       isValidChatProfile(incoming(), userId) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (isAdmin() || (incoming().subscribed == false && incoming().nickColorHex == '' && incoming().badgeKey == '')) &&
+                       (incoming().handle == '' || getAfter(/databases/$(database)/documents/tagClaims/$(incoming().handle)).data.userId == userId);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidChatProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         // Action 1: Owner updates display info, claims @tag once, or customizes nickColor/badge (only when subscribed)
+                         (
+                           isOwner(userId) &&
+                           incoming().subscribed == existing().get('subscribed', false) &&
+                           (existing().get('handle', '') == '' || incoming().handle == existing().get('handle', '')) &&
+                           (incoming().handle == '' || getAfter(/databases/$(database)/documents/tagClaims/$(incoming().handle)).data.userId == userId) &&
+                           ((incoming().nickColorHex == '' && incoming().badgeKey == '') || existing().get('subscribed', false) == true || isAdmin()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarInitial', 'handle', 'nickColorHex', 'badgeKey', 'subscribed', 'updatedAt'])
+                         ) ||
+                         // Action 2: Admin grants or revokes subscription
+                         (
+                           isAdmin() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['subscribed', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // Exact-code Invite Directory (no listing allowed, zero PII)
+    match /chatDirectory/{inviteCode} {
+      allow list: if false;
+      allow get: if isSignedIn() && isValidId(inviteCode);
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'avatarInitial', 'inviteCode', 'handle', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'avatarInitial', 'inviteCode', 'handle', 'createdAt', 'updatedAt']) &&
+                       isValidChatDirectoryEntry(incoming(), inviteCode) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidChatDirectoryEntry(incoming(), inviteCode) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarInitial', 'handle', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().userId == request.auth.uid;
+    }
+
+    // Room/Group join code lookup (exact get only, subscription-gated)
+    match /chatInvites/{inviteCode} {
+      allow list: if false;
+      allow get: if isSignedIn() && isValidId(inviteCode) && hasChatSubscription(request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       hasChatSubscription(request.auth.uid) &&
+                       isValidId(inviteCode) &&
+                       incoming().creatorId == request.auth.uid &&
+                       incoming().keys().hasAll(['chatId', 'title', 'creatorId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['chatId', 'title', 'creatorId', 'createdAt', 'updatedAt']) &&
+                       isValidChatInvite(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       existsAfter(/databases/$(database)/documents/chats/$(incoming().chatId));
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().creatorId == request.auth.uid;
+    }
+
+    // Multi-user Subscription-Gated Culinary Chats & Groups
+    match /chats/{chatId} {
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow get: if isSignedIn() && isValidId(chatId) && request.auth.uid in existing().memberUids && hasChatSubscription(request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       hasChatSubscription(request.auth.uid) &&
+                       isValidId(chatId) &&
+                       incoming().creatorId == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['title', 'roomType', 'creatorId', 'joinCode', 'memberUids', 'lastMessageText', 'lastMessageType', 'lastSenderName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'roomType', 'creatorId', 'joinCode', 'memberUids', 'lastMessageText', 'lastMessageType', 'lastSenderName', 'createdAt', 'updatedAt']) &&
+                       isValidChatRoom(incoming()) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt);
+
+      allow update: if isSignedIn() &&
+                       hasChatSubscription(request.auth.uid) &&
+                       isValidId(chatId) &&
+                       isValidChatRoom(incoming()) &&
+                       incoming().creatorId == existing().creatorId &&
+                       incoming().roomType == existing().roomType &&
+                       incoming().joinCode == existing().joinCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       (
+                         // Action 1: Current member updates room preview after sending a message
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageType', 'lastSenderName', 'updatedAt'])
+                         ) ||
+                         // Action 2: Subscribed user joins a group via its invite code
+                         (
+                           existing().roomType == 'group' &&
+                           !(request.auth.uid in existing().memberUids) &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                           exists(/databases/$(database)/documents/chatInvites/$(existing().joinCode))
+                         ) ||
+                         // Action 3: Group creator updates group title or manages group members
+                         (
+                           existing().roomType == 'group' &&
+                           existing().creatorId == request.auth.uid &&
+                           existing().creatorId in incoming().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'memberUids', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(chatId) && existing().creatorId == request.auth.uid;
+
+      // Messages in Chat (subscription-gated + member-isolated)
+      match /messages/{messageId} {
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow get: if isSignedIn() && isValidId(messageId) && request.auth.uid in existing().memberUids && hasChatSubscription(request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         hasChatSubscription(request.auth.uid) &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().keys().hasAll(['chatId', 'senderId', 'senderName', 'senderHandle', 'senderInitial', 'senderColorHex', 'senderBadgeKey', 'memberUids', 'type', 'text', 'mediaMime', 'durationSec', 'chunkCount', 'inlineMediaBase64', 'waveform', 'recipeId', 'recipeTitle', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['chatId', 'senderId', 'senderName', 'senderHandle', 'senderInitial', 'senderColorHex', 'senderBadgeKey', 'memberUids', 'type', 'text', 'mediaMime', 'durationSec', 'chunkCount', 'inlineMediaBase64', 'waveform', 'recipeId', 'recipeTitle', 'createdAt', 'updatedAt']) &&
+                         isValidChatMessage(incoming(), chatId) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         exists(/databases/$(database)/documents/chats/$(chatId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids &&
+                         incoming().memberUids == get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         hasChatSubscription(request.auth.uid) &&
+                         isValidId(chatId) &&
+                         isValidId(messageId) &&
+                         isValidChatMessage(incoming(), chatId) &&
+                         incoming().senderId == existing().senderId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().memberUids.hasAll(existing().memberUids) &&
+                         incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+                         request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids;
+
+        allow delete: if isSignedIn() && isValidId(messageId) && existing().senderId == request.auth.uid;
+
+        // Chunked media payloads (audio / circular video)
+        match /chunks/{chunkId} {
+          allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+          allow get: if isSignedIn() && isValidId(chunkId) && request.auth.uid in existing().memberUids && hasChatSubscription(request.auth.uid);
+
+          allow create: if isSignedIn() &&
+                           hasChatSubscription(request.auth.uid) &&
+                           isValidId(chatId) &&
+                           isValidId(messageId) &&
+                           isValidId(chunkId) &&
+                           incoming().senderId == request.auth.uid &&
+                           incoming().keys().hasAll(['chatId', 'messageId', 'senderId', 'memberUids', 'chunkIndex', 'totalChunks', 'data', 'createdAt']) &&
+                           incoming().keys().hasOnly(['chatId', 'messageId', 'senderId', 'memberUids', 'chunkIndex', 'totalChunks', 'data', 'createdAt']) &&
+                           isValidMediaChunk(incoming(), chatId, messageId) &&
+                           isValidTimestamp(incoming().createdAt) &&
+                           existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)) &&
+                           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids &&
+                           incoming().memberUids == get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids;
+
+          allow update: if isSignedIn() &&
+                           hasChatSubscription(request.auth.uid) &&
+                           isValidId(chatId) &&
+                           isValidId(messageId) &&
+                           isValidId(chunkId) &&
+                           isValidMediaChunk(incoming(), chatId, messageId) &&
+                           incoming().senderId == existing().senderId &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids']) &&
+                           request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberUids;
+
+          allow delete: if isSignedIn() && isValidId(chunkId) && existing().senderId == request.auth.uid;
+        }
+      }
+    }
+  }
+}

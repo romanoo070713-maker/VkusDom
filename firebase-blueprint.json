@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "FavoriteFolder": {
+      "title": "FavoriteFolder",
+      "description": "User-created or default folder for organizing favorite recipes across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Folder display name." },
+        "colorHex": { "type": "string", "description": "Accent color hex string." },
+        "iconName": { "type": "string", "description": "Icon key for the folder." },
+        "defaultFolder": { "type": "boolean", "description": "Whether this is the system default favorites folder." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "name", "colorHex", "iconName", "defaultFolder", "createdAt", "updatedAt"]
+    },
+    "RecipeUserState": {
+      "title": "RecipeUserState",
+      "description": "User's favorite status, folder memberships, and personal cooking notes for a specific recipe.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "recipeId": { "type": "string", "description": "Target recipe identifier." },
+        "favorite": { "type": "boolean", "description": "True if marked as favorite." },
+        "folderIds": { "type": "array", "description": "List of folder IDs containing this recipe." },
+        "personalNote": { "type": "string", "description": "User's personal note for this recipe." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "recipeId", "favorite", "folderIds", "personalNote", "createdAt", "updatedAt"]
+    },
+    "CustomRecipe": {
+      "title": "CustomRecipe",
+      "description": "User-authored custom recipe synchronized across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Recipe title." },
+        "category": { "type": "string", "description": "Category key." },
+        "description": { "type": "string", "description": "Short recipe description." },
+        "cookMinutes": { "type": "integer", "description": "Total cooking duration in minutes." },
+        "servings": { "type": "integer", "description": "Number of servings." },
+        "ingredients": { "type": "array", "description": "List of ingredient lines." },
+        "steps": { "type": "array", "description": "List of step instructions." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "title", "category", "description", "cookMinutes", "servings", "ingredients", "steps", "createdAt", "updatedAt"]
+    },
+    "TagClaim": {
+      "title": "TagClaim",
+      "description": "Unique lowercase @tag reservation mapping handle to owner UID without exposing list queries.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Claiming Firebase Auth UID." },
+        "handle": { "type": "string", "description": "Unique lowercase handle without leading @." },
+        "displayName": { "type": "string", "description": "Display name." },
+        "avatarInitial": { "type": "string", "description": "Single initial character." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "handle", "displayName", "avatarInitial", "createdAt", "updatedAt"]
+    },
+    "ChatProfile": {
+      "title": "ChatProfile",
+      "description": "Owner/admin-readable chat profile storing @tag, subscription status, colored nickname, and vector smiley key.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "avatarInitial": { "type": "string", "description": "Single initial letter for avatar badge." },
+        "handle": { "type": "string", "description": "Unique lowercase @tag without @ (empty until claimed)." },
+        "inviteCode": { "type": "string", "description": "Unique short alphanumeric code." },
+        "subscribed": { "type": "boolean", "description": "Subscription access granted by admin." },
+        "nickColorHex": { "type": "string", "description": "Custom hex color for subscriber nickname." },
+        "badgeKey": { "type": "string", "description": "Custom vector smiley badge key next to nickname." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "displayName", "avatarInitial", "handle", "inviteCode", "subscribed", "nickColorHex", "badgeKey", "createdAt", "updatedAt"]
+    },
+    "ChatDirectoryEntry": {
+      "title": "ChatDirectoryEntry",
+      "description": "Non-PII lookup record keyed by inviteCode for resolving a peer without list queries.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Target Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "Display name." },
+        "avatarInitial": { "type": "string", "description": "Avatar initial." },
+        "inviteCode": { "type": "string", "description": "Matching invite code document ID." },
+        "handle": { "type": "string", "description": "Optional claimed handle." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["userId", "displayName", "avatarInitial", "inviteCode", "handle", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Subscription-gated multi-user chat room or group.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Chat room or group title." },
+        "roomType": { "type": "string", "description": "Room type: direct or group." },
+        "creatorId": { "type": "string", "description": "Creator Firebase Auth UID." },
+        "joinCode": { "type": "string", "description": "Shareable invite code for joining this group." },
+        "memberUids": { "type": "array", "description": "Bounded list of participant UIDs." },
+        "lastMessageText": { "type": "string", "description": "Preview of the most recent message." },
+        "lastMessageType": { "type": "string", "description": "Type of last message: none, text, voice, video_circle, recipe." },
+        "lastSenderName": { "type": "string", "description": "Display name of the last message sender." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["title", "roomType", "creatorId", "joinCode", "memberUids", "lastMessageText", "lastMessageType", "lastSenderName", "createdAt", "updatedAt"]
+    },
+    "ChatInvite": {
+      "title": "ChatInvite",
+      "description": "Lookup index keyed by joinCode mapping to a ChatRoom without exposing collection lists.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "description": "Referenced chat document ID." },
+        "title": { "type": "string", "description": "Room title." },
+        "creatorId": { "type": "string", "description": "Creator UID." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["chatId", "title", "creatorId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Subscription-gated chat message supporting text, compressed voice notes, circular video notes, and recipe shares.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "description": "Parent chat document ID." },
+        "senderId": { "type": "string", "description": "Sender Firebase Auth UID." },
+        "senderName": { "type": "string", "description": "Sender display name." },
+        "senderHandle": { "type": "string", "description": "Sender @tag handle." },
+        "senderInitial": { "type": "string", "description": "Sender avatar initial." },
+        "senderColorHex": { "type": "string", "description": "Subscriber custom nickname hex color." },
+        "senderBadgeKey": { "type": "string", "description": "Subscriber custom vector smiley badge key." },
+        "memberUids": { "type": "array", "description": "Denormalized participant UIDs matching parent chat." },
+        "type": { "type": "string", "description": "Message type: text, voice, video_circle, or recipe." },
+        "text": { "type": "string", "description": "Message text or caption." },
+        "mediaMime": { "type": "string", "description": "MIME type for voice or video_circle." },
+        "durationSec": { "type": "integer", "description": "Media duration in seconds." },
+        "chunkCount": { "type": "integer", "description": "Number of external chunks in chunks subcollection." },
+        "inlineMediaBase64": { "type": "string", "description": "Inline base64 payload when <= 450KB." },
+        "waveform": { "type": "array", "description": "Normalized voice amplitude bars." },
+        "recipeId": { "type": "string", "description": "Optional shared recipe ID." },
+        "recipeTitle": { "type": "string", "description": "Optional shared recipe title." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": ["chatId", "senderId", "senderName", "senderHandle", "senderInitial", "senderColorHex", "senderBadgeKey", "memberUids", "type", "text", "mediaMime", "durationSec", "chunkCount", "inlineMediaBase64", "waveform", "recipeId", "recipeTitle", "createdAt", "updatedAt"]
+    },
+    "MediaChunk": {
+      "title": "MediaChunk",
+      "description": "Base64 chunk of an audio or video_circle message stored below the 1 MB document limit.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "description": "Parent chat document ID." },
+        "messageId": { "type": "string", "description": "Parent message document ID." },
+        "senderId": { "type": "string", "description": "Sender UID." },
+        "memberUids": { "type": "array", "description": "Denormalized participant UIDs." },
+        "chunkIndex": { "type": "integer", "description": "Zero-based chunk order index." },
+        "totalChunks": { "type": "integer", "description": "Total number of chunks." },
+        "data": { "type": "string", "description": "Base64 slice payload." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of creation." }
+      },
+      "required": ["chatId", "messageId", "senderId", "memberUids", "chunkIndex", "totalChunks", "data", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/FavoriteFolder" },
+      "description": "User favorite folders for organizing saved dishes."
+    },
+    "/users/{userId}/recipeNotes/{recipeId}": {
+      "schema": { "$ref": "#/entities/RecipeUserState" },
+      "description": "User favorite flags, folder assignments, and personal notes per recipe."
+    },
+    "/users/{userId}/customRecipes/{recipeId}": {
+      "schema": { "$ref": "#/entities/CustomRecipe" },
+      "description": "User-authored custom recipes synced across devices."
+    },
+    "/tagClaims/{handle}": {
+      "schema": { "$ref": "#/entities/TagClaim" },
+      "description": "Unique @tag reservations keyed by lowercase handle."
+    },
+    "/chatProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/ChatProfile" },
+      "description": "User chat profile with handle, subscription state, colored nickname, and vector smiley key."
+    },
+    "/chatDirectory/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ChatDirectoryEntry" },
+      "description": "Non-PII invite code lookup mapping to a user chat profile."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Subscription-gated culinary chat rooms and groups."
+    },
+    "/chatInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ChatInvite" },
+      "description": "Join code lookup mapping to a ChatRoom."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a chat room."
+    },
+    "/chats/{chatId}/messages/{messageId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaChunk" },
+      "description": "Chunked media payloads for circular video notes and longer voice recordings."
+    }
+  }
+}
